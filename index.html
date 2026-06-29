@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>100% Working Secret Chat</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #e5ddd5; margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .chat-container { width: 100%; max-width: 360px; height: 100vh; max-height: 550px; background: white; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); display: flex; flex-direction: column; overflow: hidden; }
+        .header { background: #075e54; color: white; padding: 15px; font-weight: bold; text-align: center; font-size: 18px; }
+        .screen { padding: 20px; display: flex; flex-direction: column; height: 100%; box-sizing: border-box; justify-content: center; }
+        input { padding: 12px; margin: 8px 0; border: 1px solid #ccc; border-radius: 20px; outline: none; font-size: 15px; }
+        button { background: #128c7e; color: white; padding: 12px; border: none; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 16px; margin-top: 10px; }
+        #chat-screen { display: none; flex-direction: column; height: 100%; justify-content: space-between; padding: 10px; box-sizing: border-box; overflow: hidden; }
+        #msg-box { flex-grow: 1; overflow-y: auto; background: #efeae2; padding: 10px; border-radius: 8px; display: flex; flex-direction: column; margin-bottom: 10px; gap: 5px; }
+        .msg { padding: 8px 12px; border-radius: 8px; max-width: 75%; word-wrap: break-word; font-size: 15px; }
+        .sent { background: #d9fdd3; align-self: flex-end; }
+        .received { background: white; align-self: flex-start; border: 1px solid #ddd; }
+        .input-area { display: flex; gap: 5px; }
+        .input-area input { flex-grow: 1; margin: 0; }
+        .input-area button { margin: 0; width: 70px; border-radius: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="header" id="app-header">Secret Chat Room</div>
+    
+    <div id="login-screen" class="screen">
+        <h3 style="text-align: center; color: #333; margin-top: 0;">Enter Room Details</h3>
+        <input type="text" id="username" placeholder="Apna Naam Likhein">
+        <input type="text" id="room-code" placeholder="Secret Code (e.g. 1234)">
+        <button onclick="joinChat()">Connect Room</button>
+    </div>
+
+    <div id="chat-screen">
+        <div id="msg-box"></div>
+        <div class="input-area">
+            <input type="text" id="text-msg" placeholder="Type a message..." onkeypress="handleKeyPress(event)">
+            <button onclick="sendMsg()">Send</button>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+<script>
+    let gun, room, currentCode = "", myName = "";
+
+    function joinChat() {
+        myName = document.getElementById('username').value.trim();
+        currentCode = document.getElementById('room-code').value.trim();
+        
+        if(!myName || !currentCode) {
+            alert("Naam aur Secret Code dono dalein!");
+            return;
+        }
+
+        try {
+            // GunDB ka public decentralised network initialization (Bina kisi API key limit ke)
+            gun = Gun(['https://gun-manhattan.herokuapp.com/gun']);
+            room = gun.get('secret-room-id-' + currentCode);
+
+            // Messages listen karne ka setup
+            room.map().on((data) => {
+                if (data && data.sender !== myName && data.timestamp > (Date.now() - 10000)) {
+                    showBubble(`${data.sender}: ${data.message}`, 'received');
+                }
+            });
+
+            // Agar code yahan tak bina error ke pahuncha toh UI change hoga
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('chat-screen').style.display = 'flex';
+            document.getElementById('app-header').innerText = "Room ID: " + currentCode;
+
+        } catch (err) {
+            alert("Network Error: Connection fail ho gaya. Dobara try karein!");
+            console.error(err);
+        }
+    }
+
+    function sendMsg() {
+        const input = document.getElementById('text-msg');
+        const msgText = input.value.trim();
+        if(!msgText || !room) return;
+
+        showBubble(`You: ${msgText}`, 'sent');
+
+        // Network par data push karna
+        room.set({
+            sender: myName,
+            message: msgText,
+            timestamp: Date.now()
+        });
+
+        input.value = "";
+    }
+
+    function showBubble(text, type) {
+        const box = document.getElementById('msg-box');
+        box.innerHTML += `<div class="msg ${type}">${text}</div>`;
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function handleKeyPress(e) {
+        if(e.key === 'Enter') sendMsg();
+    }
+</script>
+</body>
+</html>
